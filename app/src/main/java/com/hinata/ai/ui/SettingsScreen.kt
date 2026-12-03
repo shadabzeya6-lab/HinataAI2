@@ -1,5 +1,8 @@
 package com.hinata.ai.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,8 +13,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +38,26 @@ fun SettingsScreen(settings: SecureSettings, onBack: () -> Unit) {
     var backgroundOn by remember { mutableStateOf(settings.backgroundEnabled) }
     var personality by remember { mutableStateOf(settings.personality) }
     var language by remember { mutableStateOf(settings.language) }
+    var avatarUri by remember { mutableStateOf(settings.avatarUri) }
+    var bubbleUri by remember { mutableStateOf(settings.bubbleUri) }
+
+    val pickAvatar = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            settings.avatarUri = uri.toString()
+            avatarUri = uri.toString()
+        }
+    }
+
+    val pickBubble = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            settings.bubbleUri = uri.toString()
+            bubbleUri = uri.toString()
+        }
+    }
 
     Column(
         Modifier
@@ -40,7 +65,7 @@ fun SettingsScreen(settings: SecureSettings, onBack: () -> Unit) {
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Text("Settings", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+        Text("Settings", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(12.dp))
 
         OutlinedTextField(
@@ -57,6 +82,19 @@ fun SettingsScreen(settings: SecureSettings, onBack: () -> Unit) {
             value = voiceId, onValueChange = { voiceId = it },
             label = { Text("ElevenLabs Voice ID") }, modifier = Modifier.fillMaxWidth()
         )
+
+        Spacer(Modifier.height(16.dp))
+        Text("फ़ोटो", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = { pickAvatar.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+            Text("Avatar की फ़ोटो चुनें")
+        }
+        Text("चुनी गई: ${if (avatarUri.isBlank()) "कोई नहीं" else "सेट है"}")
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = { pickBubble.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+            Text("Bubble की फ़ोटो चुनें")
+        }
+        Text("चुनी गई: ${if (bubbleUri.isBlank()) "कोई नहीं" else "सेट है"}")
 
         Spacer(Modifier.height(16.dp))
         Text("Personality: $personality (playful / caring / formal)")
@@ -77,13 +115,9 @@ fun SettingsScreen(settings: SecureSettings, onBack: () -> Unit) {
 
         Spacer(Modifier.height(16.dp))
         Text("Speech speed: ${"%.1f".format(speed)}")
-        androidx.compose.material3.Slider(
-            value = speed, onValueChange = { speed = it }, valueRange = 0.5f..2.0f
-        )
+        Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.5f..2.0f)
         Text("Volume: ${"%.1f".format(volume)}")
-        androidx.compose.material3.Slider(
-            value = volume, onValueChange = { volume = it }, valueRange = 0f..1f
-        )
+        Slider(value = volume, onValueChange = { volume = it }, valueRange = 0f..1f)
 
         Spacer(Modifier.height(16.dp))
         Row { Text("Offline mode"); Switch(checked = offline, onCheckedChange = { offline = it }) }
