@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
@@ -34,22 +35,9 @@ class BubbleService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        try {
-            createChannel()
-            val notif = buildNotification()
-            if (Build.VERSION.SDK_INT >= 34) {
-                startForeground(NOTIF_ID, notif, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-            } else {
-                startForeground(NOTIF_ID, notif)
-            }
-        } catch (e: Exception) {
-            // Notification न बन पाए तो भी service बंद न करें
-        }
-        try {
-            addBubble()
-        } catch (e: Exception) {
-            stopSelf()
-        }
+        createChannel()
+        startForeground(NOTIF_ID, buildNotification())
+        addBubble()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -69,39 +57,39 @@ class BubbleService : Service() {
         val size = (60 * resources.displayMetrics.density).toInt()
         val settings = SecureSettings(this)
 
-        val container = android.widget.FrameLayout(this).apply {
+        val container = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.parseColor("#38E8FF"))
             }
         }
 
-        val avatarPath = settings.bubbleUri
         var bitmapShown = false
-        if (avatarPath.isNotBlank()) {
+        val path = settings.bubbleUri
+        if (path.isNotBlank()) {
             try {
-                val stream = contentResolver.openInputStream(Uri.parse(avatarPath))
+                val stream = contentResolver.openInputStream(Uri.parse(path))
                 val bmp = BitmapFactory.decodeStream(stream)
                 stream?.close()
                 if (bmp != null) {
                     val img = ImageView(this).apply {
                         setImageBitmap(bmp)
                         scaleType = ImageView.ScaleType.CENTER_CROP
-                        clipToOutline = true
-                        outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
                     }
                     container.addView(
                         img,
-                        android.widget.FrameLayout.LayoutParams(
-                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+                        FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
                         )
                     )
                     bitmapShown = true
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                bitmapShown = false
             }
         }
+
         if (!bitmapShown) {
             val label = TextView(this).apply {
                 text = "H"
@@ -111,9 +99,9 @@ class BubbleService : Service() {
             }
             container.addView(
                 label,
-                android.widget.FrameLayout.LayoutParams(
-                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
                 )
             )
         }
