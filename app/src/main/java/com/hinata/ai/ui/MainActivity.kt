@@ -52,6 +52,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -63,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.hinata.ai.accessibility.HinataAccessibilityService
 import com.hinata.ai.core.AssistantEngine
 import com.hinata.ai.core.AssistantState
 import com.hinata.ai.overlay.BubbleService
@@ -97,10 +100,29 @@ class MainActivity : ComponentActivity() {
                         onStop = { engine.stopSpeaking() },
                         onOpenSettings = { showSettings = true },
                         onBubbleOn = { turnBubbleOn() },
-                        onBubbleOff = { turnBubbleOff() }
+                        onBubbleOff = { turnBubbleOff() },
+                        onReadScreen = { readScreenAndSummarize() }
                     )
                 }
             }
+        }
+    }
+
+    private fun readScreenAndSummarize() {
+        val service = HinataAccessibilityService.instance
+        if (service == null) {
+            Toast.makeText(this, "पहले Accessibility में HINATA AI चालू करें", Toast.LENGTH_LONG).show()
+            return
+        }
+        val text = service.readScreenText()
+        if (text.isBlank()) {
+            scope.launch { engine.submit("स्क्रीन पर कोई text नहीं मिला") }
+            return
+        }
+        scope.launch {
+            engine.submit(
+                "नीचे स्क्रीन का text है। इसका छोटा सा सार (short answer) हिंदी या Hinglish में दो, 3-4 लाइन से ज़्यादा नहीं:\n\n$text"
+            )
         }
     }
 
@@ -169,64 +191,99 @@ fun HinataScreen(
     onStop: () -> Unit,
     onOpenSettings: () -> Unit,
     onBubbleOn: () -> Unit,
-    onBubbleOff: () -> Unit
+    onBubbleOff: () -> Unit,
+    onReadScreen: () -> Unit
 ) {
     var input by remember { mutableStateOf("") }
     val state by engine.state
+    val context = LocalContext.current
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF05070D), Color(0xFF0B1220))))
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("HINATA AI", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7FF3FF))
-            OutlinedButton(onClick = onOpenSettings) { Text("Settings") }
+    val backgroundBitmap = remember(engine.settings.backgroundUri) {
+        val path = engine.settings.backgroundUri
+        if (path.isBlank()) null
+        else runCatching {
+            context.contentResolver.openInputStream(Uri.parse(path))?.use {
+                BitmapFactory.decodeStream(it)?.asImageBitmap()
+            }
+        }.getOrNull()
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        if (backgroundBitmap != null) {
+            Image(
+                bitmap = backgroundBitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .blur(18.dp)
+                    .alpha(0.45f)
+            )
         }
-        Text(
-            state.name.lowercase().replaceFirstChar { it.uppercase() },
-            color = Color(0xFF8AA0B8), fontSize = 13.sp
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xCC05070D), Color(0xEE0B1220))
+                    )
+                )
         )
 
-        AvatarOrb(state, avatarPath = engine.settings.avatarUri)
-        Spacer(Modifier.height(8.dp))
-
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            items(engine.messages) { msg ->
-                val bg = if (msg.fromUser) Color(0xFF13324A) else Color(0xFF111A2B)
-                Text(
-                    msg.text,
-                    color = Color.White,
-                    modifier = Modifier
-                        .padding(vertical = 4.dp)
-                        .fillMaxWidth()
-                        .background(bg, RoundedCornerShape(12.dp))
-                        .padding(12.dp)
-                )
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("HINATA AI", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7FF3FF))
+                OutlinedButton(onClick = onOpenSettings) { Text("Settings") }
             }
-        }
-
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                modifier = Modifier.weight(1f),
-                placeholder = { Text("Type or speak… (Hindi, English, Hinglish)") },
-                singleLine = true
+            Text(
+                state.name.lowercase().replaceFirstChar { it.uppercase() },
+                color = Color(0xFF8AA0B8), fontSize = 13.sp
             )
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = { onSend(input); input = "" }) { Text("Send") }
-        }
 
-        Spacer(Modifier.height(12.dp))
-        MicButton(onClick = onMic)
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            OutlinedButton(onClick = onStop) { Text("Stop") }
-            OutlinedButton(onClick = onBubbleOn) { Text("Bubble ON") }
-            OutlinedButton(onClick = onBubbleOff) { Text("Bubble OFF") }
+            AvatarOrb(state, avatarPath = engine.settings.avatarUri)
+            Spacer(Modifier.height(8.dp))
+
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                items(engine.messages) { msg ->
+                    val bg = if (msg.fromUser) Color(0xCC13324A) else Color(0xCC111A2B)
+                    Text(
+                        msg.text,
+                        color = Color.White,
+                        modifier = Modifier
+                            .padding(vertical = 4.dp)
+                            .fillMaxWidth()
+                            .background(bg, RoundedCornerShape(12.dp))
+                            .padding(12.dp)
+                    )
+                }
+            }
+
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("Type or speak…") },
+                    singleLine = true
+                )
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = { onSend(input); input = "" }) { Text("Send") }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            MicButton(onClick = onMic)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                OutlinedButton(onClick = onStop) { Text("Stop") }
+                OutlinedButton(onClick = onReadScreen) { Text("Screen पढ़ो") }
+                OutlinedButton(onClick = onBubbleOn) { Text("Bubble ON") }
+                OutlinedButton(onClick = onBubbleOff) { Text("Bubble OFF") }
+            }
         }
     }
 }
@@ -263,6 +320,11 @@ fun AvatarOrb(state: AssistantState, avatarPath: String) {
         animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "pulse"
     )
+    val glowAlpha by transition.animateFloat(
+        initialValue = 0.25f, targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(tween(1500), RepeatMode.Reverse),
+        label = "glowAlpha"
+    )
     val color = when (state) {
         AssistantState.LISTENING -> Color(0xFF38FF9C)
         AssistantState.THINKING -> Color(0xFFFFC857)
@@ -287,8 +349,8 @@ fun AvatarOrb(state: AssistantState, avatarPath: String) {
         Canvas(Modifier.size(220.dp)) {
             val r = size.minDimension / 3f * pulse
             val c = Offset(size.width / 2, size.height / 2)
-            drawCircle(color.copy(alpha = 0.15f), radius = r * 1.5f, center = c)
-            drawCircle(color.copy(alpha = 0.35f), radius = r * 1.2f, center = c)
+            drawCircle(color.copy(alpha = glowAlpha), radius = r * 1.6f, center = c)
+            drawCircle(color.copy(alpha = 0.2f), radius = r * 1.25f, center = c)
         }
         if (bitmap != null) {
             Image(
