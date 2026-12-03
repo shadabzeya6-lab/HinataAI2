@@ -3,10 +3,13 @@ package com.hinata.ai.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,7 +56,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.hinata.ai.core.AssistantEngine
 import com.hinata.ai.core.AssistantState
-import com.hinata.ai.ui.SettingsScreen
+import com.hinata.ai.overlay.BubbleService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -83,11 +86,30 @@ class MainActivity : ComponentActivity() {
                         onMic = { startListening() },
                         onSend = { text -> scope.launch { engine.submit(text) } },
                         onStop = { engine.stopSpeaking() },
-                        onOpenSettings = { showSettings = true }
+                        onOpenSettings = { showSettings = true },
+                        onBubbleOn = { turnBubbleOn() },
+                        onBubbleOff = { turnBubbleOff() }
                     )
                 }
             }
         }
+    }
+
+    private fun turnBubbleOn() {
+        if (Settings.canDrawOverlays(this)) {
+            startForegroundService(Intent(this, BubbleService::class.java))
+        } else {
+            Toast.makeText(
+                this,
+                "Allow 'Display over other apps', then tap Bubble ON again",
+                Toast.LENGTH_LONG
+            ).show()
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }
+    }
+
+    private fun turnBubbleOff() {
+        stopService(Intent(this, BubbleService::class.java))
     }
 
     private fun startListening() {
@@ -136,7 +158,9 @@ fun HinataScreen(
     onMic: () -> Unit,
     onSend: (String) -> Unit,
     onStop: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onBubbleOn: () -> Unit,
+    onBubbleOff: () -> Unit
 ) {
     var input by remember { mutableStateOf("") }
     val state by engine.state
@@ -189,6 +213,10 @@ fun HinataScreen(
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onMic) { Text("🎙 Speak") }
             OutlinedButton(onClick = onStop) { Text("Stop") }
+        }
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onBubbleOn) { Text("Bubble ON") }
+            OutlinedButton(onClick = onBubbleOff) { Text("Bubble OFF") }
         }
     }
 }
