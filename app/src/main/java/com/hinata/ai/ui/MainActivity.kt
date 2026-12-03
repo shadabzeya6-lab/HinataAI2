@@ -223,8 +223,8 @@ fun HinataScreen(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(18.dp)
-                    .alpha(0.45f)
+                    .blur(6.dp)
+                    .alpha(0.7f)
             )
         }
         Box(
@@ -232,7 +232,7 @@ fun HinataScreen(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xCC05070D), Color(0xEE0B1220))
+                        listOf(Color(0x5505070D), Color(0x770B1220))
                     )
                 )
         )
@@ -282,7 +282,7 @@ fun HinataScreen(
                 Button(onClick = { onSend(input); input = "" }) { Text("Send") }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             MicButton(onClick = onMic)
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -362,10 +362,10 @@ fun AvatarOrb(state: AssistantState, avatarPath: String) {
     val glowColor = photoColor ?: stateColor
 
     Box(
-        modifier = Modifier.size(220.dp),
+        modifier = Modifier.size(180.dp),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.size(220.dp)) {
+        Canvas(Modifier.size(180.dp)) {
             val r = size.minDimension / 3f * pulse
             val c = Offset(size.width / 2, size.height / 2)
             drawCircle(glowColor.copy(alpha = glowAlpha), radius = r * 1.6f, center = c)
@@ -376,10 +376,10 @@ fun AvatarOrb(state: AssistantState, avatarPath: String) {
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = "Avatar",
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(160.dp).clip(CircleShape)
+                modifier = Modifier.size(130.dp).clip(CircleShape)
             )
         } else {
-            Canvas(Modifier.size(160.dp)) {
+            Canvas(Modifier.size(130.dp)) {
                 val r = size.minDimension / 2f * pulse
                 val c = Offset(size.width / 2, size.height / 2)
                 drawCircle(Brush.radialGradient(listOf(stateColor, Color.Black), center = c, radius = r), radius = r, center = c)
