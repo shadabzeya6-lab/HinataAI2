@@ -36,4 +36,20 @@ class SecureSettings(context: Context) {
     var offlineMode: Boolean
         get() = prefs.getBoolean("offline", false)
         set(v) { prefs.edit().putBoolean("offline", v).apply() }
+
+    var personality: String
+        get() = prefs.getString("personality", "playful") ?: "playful"
+        set(v) { prefs.edit().putString("personality", v).apply() }
+
+    var language: String
+        get() = prefs.getString("language", "hinglish") ?: "hinglish"
+        set(v) { prefs.edit().putString("language", v).apply() }
+
+    var memoryEnabled: Boolean
+        get() = prefs.getBoolean("memory_on", true)
+        set(v) { prefs.edit().putBoolean("memory_on", v).apply() }
+
+    var backgroundEnabled: Boolean
+        get() = prefs.getBoolean("background_on", false)
+        set(v) { prefs.edit().putBoolean("background_on", v).apply() }
 }
