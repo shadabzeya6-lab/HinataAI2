@@ -60,7 +60,7 @@ class GeminiClient(private val apiKey: String) {
 
     companion object {
         private const val ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
-        private const val MODEL = "gemini-2.0-flash"
+        private const val MODEL = "gemini-2.5-flash"
         private const val SYSTEM_PROMPT =
             "You are HINATA, a friendly, expressive, futuristic female AI assistant. " +
             "Reply in the same language mix the user uses: English, Hindi, or Hinglish. " +
