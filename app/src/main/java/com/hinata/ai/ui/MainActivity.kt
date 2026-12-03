@@ -3,6 +3,7 @@ package com.hinata.ai.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -19,7 +20,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,17 +51,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.hinata.ai.core.AssistantEngine
 import com.hinata.ai.core.AssistantState
+import com.hinata.ai.data.SecureSettings
 import com.hinata.ai.overlay.BubbleService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -187,7 +189,7 @@ fun HinataScreen(
             color = Color(0xFF8AA0B8), fontSize = 13.sp
         )
 
-        AvatarOrb(state)
+        AvatarOrb(state, avatarPath = engine.settings.avatarUri)
         Spacer(Modifier.height(8.dp))
 
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
@@ -253,7 +255,7 @@ fun MicButton(onClick: () -> Unit) {
 }
 
 @Composable
-fun AvatarOrb(state: AssistantState) {
+fun AvatarOrb(state: AssistantState, avatarPath: String) {
     val transition = rememberInfiniteTransition(label = "orb")
     val pulse by transition.animateFloat(
         initialValue = 0.92f, targetValue = 1.08f,
@@ -266,11 +268,40 @@ fun AvatarOrb(state: AssistantState) {
         AssistantState.SPEAKING -> Color(0xFF38E8FF)
         AssistantState.IDLE -> Color(0xFF3B5B7A)
     }
-    Canvas(Modifier.size(220.dp).padding(8.dp)) {
-        val r = size.minDimension / 3f * pulse
-        val c = Offset(size.width / 2, size.height / 2)
-        drawCircle(color.copy(alpha = 0.15f), radius = r * 1.5f, center = c)
-        drawCircle(color.copy(alpha = 0.35f), radius = r * 1.2f, center = c)
-        drawCircle(Brush.radialGradient(listOf(color, Color.Black), center = c, radius = r), radius = r, center = c)
+
+    val bitmap = remember(avatarPath) {
+        if (avatarPath.isBlank()) null
+        else runCatching {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            ctx.contentResolver.openInputStream(Uri.parse(avatarPath))?.use {
+                BitmapFactory.decodeStream(it)?.asImageBitmap()
+            }
+        }.getOrNull()
+    }
+
+    Box(
+        modifier = Modifier.size(220.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.size(220.dp)) {
+            val r = size.minDimension / 3f * pulse
+            val c = Offset(size.width / 2, size.height / 2)
+            drawCircle(color.copy(alpha = 0.15f), radius = r * 1.5f, center = c)
+            drawCircle(color.copy(alpha = 0.35f), radius = r * 1.2f, center = c)
+        }
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = "Avatar",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(160.dp).clip(CircleShape)
+            )
+        } else {
+            Canvas(Modifier.size(160.dp)) {
+                val r = size.minDimension / 2f * pulse
+                val c = Offset(size.width / 2, size.height / 2)
+                drawCircle(Brush.radialGradient(listOf(color, Color.Black), center = c, radius = r), radius = r, center = c)
+            }
+        }
     }
 }
