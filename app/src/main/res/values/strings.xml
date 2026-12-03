@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">HINATA AI</string>
+    <string name="accessibility_desc">HINATA AI पढ़ाई और बुनियादी कामों के लिए स्क्रीन पर बटन दबा सकता है।</string>
 </resources>
