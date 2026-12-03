@@ -1,57 +1,69 @@
-package com.hinata.ai.data
+package com.hinata.ai.ai
 
-import android.content.Context
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 
-class SecureSettings(context: Context) {
-    private val prefs = EncryptedSharedPreferences.create(
-        context,
-        "hinata_secure",
-        MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+class GeminiClient(private val apiKey: String) {
 
-    var geminiKey: String
-        get() = prefs.getString("gemini_key", "") ?: ""
-        set(v) { prefs.edit().putString("gemini_key", v.trim()).apply() }
+    private val history = ArrayDeque<Pair<String, String>>()
 
-    var elevenKey: String
-        get() = prefs.getString("eleven_key", "") ?: ""
-        set(v) { prefs.edit().putString("eleven_key", v.trim()).apply() }
+    suspend fun ask(userText: String): String = withContext(Dispatchers.IO) {
+        history.addLast("user" to userText)
+        while (history.size > 30) history.removeFirst()
 
-    var voiceId: String
-        get() = prefs.getString("voice_id", "") ?: ""
-        set(v) { prefs.edit().putString("voice_id", v.trim()).apply() }
+        val contents = JSONArray()
+        history.forEach { (role, text) ->
+            contents.put(
+                JSONObject()
+                    .put("role", role)
+                    .put("parts", JSONArray().put(JSONObject().put("text", text)))
+            )
+        }
 
-    var speed: Float
-        get() = prefs.getFloat("speed", 1.0f)
-        set(v) { prefs.edit().putFloat("speed", v).apply() }
+        val body = JSONObject()
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(
+                JSONObject().put("text", SYSTEM_PROMPT)
+            )))
+            .put("contents", contents)
 
-    var volume: Float
-        get() = prefs.getFloat("volume", 1.0f)
-        set(v) { prefs.edit().putFloat("volume", v).apply() }
+        val conn = (URL("$ENDPOINT/$MODEL:generateContent").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 15_000
+            readTimeout = 60_000
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("x-goog-api-key", apiKey)
+        }
 
-    var offlineMode: Boolean
-        get() = prefs.getBoolean("offline", false)
-        set(v) { prefs.edit().putBoolean("offline", v).apply() }
+        try {
+            conn.outputStream.use { it.write(body.toString().toByteArray()) }
+            val code = conn.responseCode
+            if (code !in 200..299) throw IOException("Gemini HTTP $code")
+            val raw = conn.inputStream.bufferedReader().use { it.readText() }
+            val reply = JSONObject(raw)
+                .getJSONArray("candidates").getJSONObject(0)
+                .getJSONObject("content").getJSONArray("parts")
+                .getJSONObject(0).getString("text")
+            history.addLast("model" to reply)
+            reply
+        } finally {
+            conn.disconnect()
+        }
+    }
 
-    // "playful", "caring" ya "formal"
-    var personality: String
-        get() = prefs.getString("personality", "playful") ?: "playful"
-        set(v) { prefs.edit().putString("personality", v).apply() }
+    fun clear() = history.clear()
 
-    // "english", "hindi" ya "hinglish"
-    var language: String
-        get() = prefs.getString("language", "hinglish") ?: "hinglish"
-        set(v) { prefs.edit().putString("language", v).apply() }
-
-    var memoryEnabled: Boolean
-        get() = prefs.getBoolean("memory_on", true)
-        set(v) { prefs.edit().putBoolean("memory_on", v).apply() }
-
-    var backgroundEnabled: Boolean
-        get() = prefs.getBoolean("background_on", false)
-        set(v) { prefs.edit().putBoolean("background_on", v).apply() }
+    companion object {
+        private const val ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
+        private const val MODEL = "gemini-2.0-flash"
+        private const val SYSTEM_PROMPT =
+            "You are HINATA, a friendly, expressive, futuristic female AI assistant. " +
+            "Reply in the same language mix the user uses: English, Hindi, or Hinglish. " +
+            "Keep voice replies short and natural. For code, give complete, correct code in a fenced block."
+    }
 }
