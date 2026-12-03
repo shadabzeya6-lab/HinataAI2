@@ -65,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.palette.graphics.Palette
 import com.hinata.ai.accessibility.HinataAccessibilityService
 import com.hinata.ai.core.AssistantEngine
 import com.hinata.ai.core.AssistantState
@@ -335,7 +336,7 @@ fun AvatarOrb(state: AssistantState, avatarPath: String) {
         animationSpec = infiniteRepeatable(tween(1500), RepeatMode.Reverse),
         label = "glowAlpha"
     )
-    val color = when (state) {
+    val stateColor = when (state) {
         AssistantState.LISTENING -> Color(0xFF38FF9C)
         AssistantState.THINKING -> Color(0xFFFFC857)
         AssistantState.SPEAKING -> Color(0xFF38E8FF)
@@ -347,10 +348,18 @@ fun AvatarOrb(state: AssistantState, avatarPath: String) {
         if (avatarPath.isBlank()) null
         else runCatching {
             context.contentResolver.openInputStream(Uri.parse(avatarPath))?.use {
-                BitmapFactory.decodeStream(it)?.asImageBitmap()
+                BitmapFactory.decodeStream(it)
             }
         }.getOrNull()
     }
+
+    val photoColor = remember(bitmap) {
+        bitmap?.let { bmp ->
+            val palette = Palette.from(bmp).generate()
+            Color(palette.getVibrantColor(palette.getDominantColor(0xFF38E8FF.toInt())))
+        }
+    }
+    val glowColor = photoColor ?: stateColor
 
     Box(
         modifier = Modifier.size(220.dp),
@@ -359,12 +368,12 @@ fun AvatarOrb(state: AssistantState, avatarPath: String) {
         Canvas(Modifier.size(220.dp)) {
             val r = size.minDimension / 3f * pulse
             val c = Offset(size.width / 2, size.height / 2)
-            drawCircle(color.copy(alpha = glowAlpha), radius = r * 1.6f, center = c)
-            drawCircle(color.copy(alpha = 0.2f), radius = r * 1.25f, center = c)
+            drawCircle(glowColor.copy(alpha = glowAlpha), radius = r * 1.6f, center = c)
+            drawCircle(glowColor.copy(alpha = 0.2f), radius = r * 1.25f, center = c)
         }
         if (bitmap != null) {
             Image(
-                bitmap = bitmap,
+                bitmap = bitmap.asImageBitmap(),
                 contentDescription = "Avatar",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(160.dp).clip(CircleShape)
@@ -373,7 +382,7 @@ fun AvatarOrb(state: AssistantState, avatarPath: String) {
             Canvas(Modifier.size(160.dp)) {
                 val r = size.minDimension / 2f * pulse
                 val c = Offset(size.width / 2, size.height / 2)
-                drawCircle(Brush.radialGradient(listOf(color, Color.Black), center = c, radius = r), radius = r, center = c)
+                drawCircle(Brush.radialGradient(listOf(stateColor, Color.Black), center = c, radius = r), radius = r, center = c)
             }
         }
     }
