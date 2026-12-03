@@ -7,35 +7,57 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import com.hinata.ai.data.SecureSettings
 import com.hinata.ai.ui.MainActivity
 import kotlin.math.abs
 
 class BubbleService : Service() {
 
     private var windowManager: WindowManager? = null
-    private var bubbleView: TextView? = null
+    private var bubbleView: View? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
-        createChannel()
-        startForeground(NOTIF_ID, buildNotification())
-        addBubble()
+        try {
+            createChannel()
+            val notif = buildNotification()
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(NOTIF_ID, notif, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(NOTIF_ID, notif)
+            }
+        } catch (e: Exception) {
+            // Notification न बन पाए तो भी service बंद न करें
+        }
+        try {
+            addBubble()
+        } catch (e: Exception) {
+            stopSelf()
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        return START_STICKY
     }
 
     override fun onDestroy() {
-        bubbleView?.let { view -> runCatching { windowManager?.removeView(view) } }
+        bubbleView?.let { v -> runCatching { windowManager?.removeView(v) } }
         bubbleView = null
         super.onDestroy()
     }
@@ -44,22 +66,64 @@ class BubbleService : Service() {
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         windowManager = wm
 
-        val size = (56 * resources.displayMetrics.density).toInt()
-        val bubble = TextView(this).apply {
-            text = "H"
-            setTextColor(Color.BLACK)
-            textSize = 20f
-            gravity = Gravity.CENTER
+        val size = (60 * resources.displayMetrics.density).toInt()
+        val settings = SecureSettings(this)
+
+        val container = android.widget.FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.parseColor("#38E8FF"))
             }
         }
-        bubbleView = bubble
+
+        val avatarPath = settings.bubbleUri
+        var bitmapShown = false
+        if (avatarPath.isNotBlank()) {
+            try {
+                val stream = contentResolver.openInputStream(Uri.parse(avatarPath))
+                val bmp = BitmapFactory.decodeStream(stream)
+                stream?.close()
+                if (bmp != null) {
+                    val img = ImageView(this).apply {
+                        setImageBitmap(bmp)
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        clipToOutline = true
+                        outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+                    }
+                    container.addView(
+                        img,
+                        android.widget.FrameLayout.LayoutParams(
+                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                    bitmapShown = true
+                }
+            } catch (_: Exception) {
+            }
+        }
+        if (!bitmapShown) {
+            val label = TextView(this).apply {
+                text = "H"
+                setTextColor(Color.BLACK)
+                textSize = 22f
+                gravity = Gravity.CENTER
+            }
+            container.addView(
+                label,
+                android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+
+        bubbleView = container
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
+            @Suppress("DEPRECATION")
             WindowManager.LayoutParams.TYPE_PHONE
         }
 
@@ -81,7 +145,7 @@ class BubbleService : Service() {
         var touchY = 0f
         var moved = false
 
-        bubble.setOnTouchListener { _, e ->
+        container.setOnTouchListener { _, e ->
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = params.x
@@ -97,7 +161,7 @@ class BubbleService : Service() {
                     if (abs(dx) > 10 || abs(dy) > 10) moved = true
                     params.x = startX + dx
                     params.y = startY + dy
-                    wm.updateViewLayout(bubble, params)
+                    wm.updateViewLayout(container, params)
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -108,7 +172,7 @@ class BubbleService : Service() {
             }
         }
 
-        wm.addView(bubble, params)
+        wm.addView(container, params)
     }
 
     private fun openApp() {
