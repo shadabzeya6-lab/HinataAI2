@@ -29,7 +29,8 @@
         </activity>
         <service
             android:name=".overlay.BubbleService"
-            android:exported="false" />
+            android:exported="false"
+            android:foregroundServiceType="specialUse" />
         <service
             android:name=".accessibility.HinataAccessibilityService"
             android:exported="false"
