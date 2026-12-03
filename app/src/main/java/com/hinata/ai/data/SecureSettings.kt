@@ -52,4 +52,12 @@ class SecureSettings(context: Context) {
     var backgroundEnabled: Boolean
         get() = prefs.getBoolean("background_on", false)
         set(v) { prefs.edit().putBoolean("background_on", v).apply() }
+
+    var avatarUri: String
+        get() = prefs.getString("avatar_uri", "") ?: ""
+        set(v) { prefs.edit().putString("avatar_uri", v).apply() }
+
+    var bubbleUri: String
+        get() = prefs.getString("bubble_uri", "") ?: ""
+        set(v) { prefs.edit().putString("bubble_uri", v).apply() }
 }
