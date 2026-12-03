@@ -60,4 +60,8 @@ class SecureSettings(context: Context) {
     var bubbleUri: String
         get() = prefs.getString("bubble_uri", "") ?: ""
         set(v) { prefs.edit().putString("bubble_uri", v).apply() }
+
+    var backgroundUri: String
+        get() = prefs.getString("background_uri", "") ?: ""
+        set(v) { prefs.edit().putString("background_uri", v).apply() }
 }
