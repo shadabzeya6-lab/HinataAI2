@@ -12,11 +12,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +40,7 @@ fun SettingsScreen(settings: SecureSettings, onBack: () -> Unit) {
     var language by remember { mutableStateOf(settings.language) }
     var avatarUri by remember { mutableStateOf(settings.avatarUri) }
     var bubbleUri by remember { mutableStateOf(settings.bubbleUri) }
+    var backgroundUri by remember { mutableStateOf(settings.backgroundUri) }
 
     val pickAvatar = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
@@ -56,6 +57,15 @@ fun SettingsScreen(settings: SecureSettings, onBack: () -> Unit) {
         if (uri != null) {
             settings.bubbleUri = uri.toString()
             bubbleUri = uri.toString()
+        }
+    }
+
+    val pickBackground = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            settings.backgroundUri = uri.toString()
+            backgroundUri = uri.toString()
         }
     }
 
@@ -95,6 +105,11 @@ fun SettingsScreen(settings: SecureSettings, onBack: () -> Unit) {
             Text("Bubble की फ़ोटो चुनें")
         }
         Text("चुनी गई: ${if (bubbleUri.isBlank()) "कोई नहीं" else "सेट है"}")
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = { pickBackground.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+            Text("Background की फ़ोटो चुनें")
+        }
+        Text("चुनी गई: ${if (backgroundUri.isBlank()) "कोई नहीं" else "सेट है"}")
 
         Spacer(Modifier.height(16.dp))
         Text("Personality: $personality (playful / caring / formal)")
