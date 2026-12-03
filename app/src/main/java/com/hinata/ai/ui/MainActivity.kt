@@ -101,11 +101,16 @@ class MainActivity : ComponentActivity() {
                         onOpenSettings = { showSettings = true },
                         onBubbleOn = { turnBubbleOn() },
                         onBubbleOff = { turnBubbleOff() },
-                        onReadScreen = { readScreenAndSummarize() }
+                        onReadScreen = { readScreenAndSummarize() },
+                        onOpenAccessibility = { openAccessibilitySettings() }
                     )
                 }
             }
         }
+    }
+
+    private fun openAccessibilitySettings() {
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }
 
     private fun readScreenAndSummarize() {
@@ -192,7 +197,8 @@ fun HinataScreen(
     onOpenSettings: () -> Unit,
     onBubbleOn: () -> Unit,
     onBubbleOff: () -> Unit,
-    onReadScreen: () -> Unit
+    onReadScreen: () -> Unit,
+    onOpenAccessibility: () -> Unit
 ) {
     var input by remember { mutableStateOf("") }
     val state by engine.state
@@ -283,6 +289,10 @@ fun HinataScreen(
                 OutlinedButton(onClick = onReadScreen) { Text("Screen पढ़ो") }
                 OutlinedButton(onClick = onBubbleOn) { Text("Bubble ON") }
                 OutlinedButton(onClick = onBubbleOff) { Text("Bubble OFF") }
+            }
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(onClick = onOpenAccessibility, modifier = Modifier.fillMaxWidth()) {
+                Text("Accessibility चालू करें")
             }
         }
     }
