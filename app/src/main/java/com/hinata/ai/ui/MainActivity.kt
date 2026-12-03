@@ -20,6 +20,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,13 +58,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.hinata.ai.core.AssistantEngine
 import com.hinata.ai.core.AssistantState
-import com.hinata.ai.data.SecureSettings
 import com.hinata.ai.overlay.BubbleService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -269,11 +270,11 @@ fun AvatarOrb(state: AssistantState, avatarPath: String) {
         AssistantState.IDLE -> Color(0xFF3B5B7A)
     }
 
+    val context = LocalContext.current
     val bitmap = remember(avatarPath) {
         if (avatarPath.isBlank()) null
         else runCatching {
-            val ctx = androidx.compose.ui.platform.LocalContext.current
-            ctx.contentResolver.openInputStream(Uri.parse(avatarPath))?.use {
+            context.contentResolver.openInputStream(Uri.parse(avatarPath))?.use {
                 BitmapFactory.decodeStream(it)?.asImageBitmap()
             }
         }.getOrNull()
