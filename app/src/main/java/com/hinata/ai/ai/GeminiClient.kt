@@ -44,8 +44,7 @@ class GeminiClient(private val apiKey: String) {
             conn.outputStream.use { it.write(body.toString().toByteArray()) }
             val code = conn.responseCode
             if (code !in 200..299) {
-                val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
-                throw IOException("Gemini HTTP $code: $err")
+                throw IOException("Gemini HTTP $code")
             }
             val raw = conn.inputStream.bufferedReader().use { it.readText() }
             val reply = JSONObject(raw)
